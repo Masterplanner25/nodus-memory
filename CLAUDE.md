@@ -16,7 +16,7 @@ How it relates to Nodus (the language lives at `C:\dev\Coding Language`, repo
   tracked by the language repo's `tools/check_publish_drift.py`.
 - It does not import `nodus-native-memory-engine` either. An earlier tree
   auto-detected the engine for hot paths (commit `27f95e2`); the current tree has no
-  such code, whatever the engine's CHANGELOG and this repo's `CONTRIBUTING.md` say.
+  such code, whatever the engine's CHANGELOG says.
 - `nodus-sdk` names it in its `memory` extra, but **nothing here is reachable from
   `.nd`**: nodus-sdk's `attach_memory()` takes nodus-lang's own `std:memory` store
   and refuses a `nodus_memory` store, a different product that shares a word
@@ -50,16 +50,10 @@ with:
 git show f02ab1e:src/nodus_memory/nodus_bindings.py
 ```
 
-Several files still describe that adapter, not the current package:
-
-- `CHANGELOG.md` `[0.1.0]` (`MemoryStore` facade, `SQLAlchemyBackend`,
-  `attach_to_runtime`, a CLI, 192 tests). The 0.1.0 wheel in `dist/` contains the
-  current tree's modules, not those.
-- `docs/design/` (04-language-bindings.md is the adapter's binding design).
-- The `pgvector` extra and the README's "pgvector + SQLAlchemy backend" install line:
-  no code imports `sqlalchemy`, `pgvector` or `numpy`.
-
-Check the code before trusting any of them. `.gitignore` ignores `src/`, where the
+`docs/design/` still describes that adapter (04-language-bindings.md is its binding
+design); each file now opens with a note saying so. The `pgvector` extra in
+`pyproject.toml` is also a leftover: no code imports `sqlalchemy`, `pgvector` or
+`numpy`. The README says so rather than advertising it. `.gitignore` ignores `src/`, where the
 adapter lived, so anything restored there will not be committed.
 
 ## Rules
@@ -73,8 +67,7 @@ adapter lived, so anything restored there will not be committed.
 ## Version: one place
 
 `pyproject.toml` (`version =`). There is no `__version__` and no test pins the
-version. `README.md` and `llms.txt` state it in prose (`llms.txt` still says "not yet
-published" and "depends on nodus-events", both stale).
+version. `README.md` and `llms.txt` state it in prose.
 
 ## Release
 

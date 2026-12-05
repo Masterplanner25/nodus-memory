@@ -3,16 +3,17 @@
 **Persistent, searchable, scored agent memory for Nodus AI systems.**
 
 Provides typed memory nodes with MAS (Memory Address Space) hierarchical path
-addressing, semantic + tag + impact scoring, embedding support, and sync/async
-recall. No required external dependencies — the in-memory store and NoOp
-embedder work out of the box.
+addressing, tag + semantic + impact scoring, an embedding-provider protocol, and
+sync/async recall. No required external dependencies: the in-memory store and the
+no-op embedder work out of the box.
 
 > **Note:** An earlier version of this repo provided nodus-lang bindings
 > (`attach_to_runtime`, `import "nodus-memory"` in `.nd` scripts). That
-> implementation is preserved in the git history. The current package is the
-> standalone Tier 2 memory library.
+> implementation is preserved in the git history only; it was never published.
+> The current package is a standalone Python library. It does not depend on
+> `nodus-lang`, and nothing in it is reachable from `.nd` code.
 
-> **Status:** v0.1.0 — published on [PyPI](https://pypi.org/project/nodus-memory/).
+> **Status:** v0.1.0, published on [PyPI](https://pypi.org/project/nodus-memory/).
 
 ---
 
@@ -21,12 +22,13 @@ embedder work out of the box.
 ```bash
 pip install nodus-memory
 
-# With pgvector + SQLAlchemy backend:
-pip install "nodus-memory[pgvector]"
-
 # With OpenAI embeddings:
 pip install "nodus-memory[openai]"
 ```
+
+A `pgvector` extra is also declared in `pyproject.toml` (it installs `sqlalchemy`,
+`pgvector` and `numpy`), but no code in this package uses those libraries: there is
+no SQL or pgvector backend. `InMemoryStore` is the only store shipped.
 
 ---
 
@@ -34,12 +36,12 @@ pip install "nodus-memory[openai]"
 
 | Component | Purpose |
 |---|---|
-| `MemoryNode` | Content node with tags, path, embedding, scores, feedback |
-| `MemoryLink` | Directed causal/associative link between nodes |
-| `build_path` / `parse_path` / `glob_match` | MAS hierarchical addressing |
-| `score_nodes` / `update_feedback` | Composite relevance scoring |
-| `EmbeddingProvider` / `NoopEmbeddingProvider` | Embedding protocol + fallback |
-| `InMemoryStore` | Thread-safe in-process store (dev + tests) |
+| `MemoryNode` | Content node with tags, path, embedding, scores, feedback counters |
+| `MemoryLink` | Directed causal/associative link between nodes (a data record; no store method uses it) |
+| `build_path` / `parse_path` / `glob_match` / `derive_legacy_path` | MAS hierarchical addressing |
+| `score_nodes` / `update_feedback` / `MemoryScore` | Composite relevance scoring |
+| `EmbeddingProvider` / `NoopEmbeddingProvider` / `OpenAIEmbeddingProvider` | Async embedding protocol + implementations |
+| `MemoryStore` / `InMemoryStore` | Store protocol + thread-safe in-process store (dev + tests) |
 | `recall` / `recall_async` | Sync and async retrieval with optional embedder |
 
 ---
@@ -54,14 +56,24 @@ store = InMemoryStore()
 node = MemoryNode(
     content="The capital of France is Paris.",
     tags=["geography", "europe"],
-    path="/tenant/alice/fact/paris-capital",
+    user_id="alice",
+    path="/memory/alice/facts/geography/paris-capital",
 )
-store.put(node)
+store.write(node)
 
-results = recall(query="France capital", store=store, limit=5)
-for r in results:
-    print(r.node.content, r.score.total)
+results = recall("France capital", "alice", store, tags=["geography"], limit=5)
+for n in results:
+    print(n.content)
 ```
+
+Output:
+
+```
+The capital of France is Paris.
+```
+
+Every store method and both recall functions take a `user_id`; nodes are only
+returned to the `user_id` they were written with.
 
 ---
 
@@ -73,16 +85,22 @@ from nodus_memory import MemoryNode, VALID_NODE_TYPES, VALID_MEMORY_TYPES
 node = MemoryNode(
     content="Important fact",
     tags=["fact", "geography"],
-    path="/tenant/alice/fact/paris",    # MAS path
-    node_type="fact",                   # from VALID_NODE_TYPES
-    memory_type="semantic",             # from VALID_MEMORY_TYPES
-    embedding=[0.1, 0.2, ...],          # optional float list
+    user_id="alice",                              # tenant/owner
+    path="/memory/alice/facts/geography/paris",   # optional MAS path
+    node_type="insight",                          # see VALID_NODE_TYPES
+    memory_type="insight",                        # see VALID_MEMORY_TYPES
+    embedding=[0.1, 0.2, 0.3],                    # optional float list
 )
 node.id            # UUID str (auto-generated)
-node.created_at    # datetime UTC
-node.weight        # float 0.0–1.0 (scoring weight)
-node.impact_score  # float (feedback-driven)
+node.created_at    # datetime, UTC
+node.weight        # float, starts at 1.0; feedback keeps it within 0.1-2.0
+node.impact_score  # float, starts at 0.0; feedback sets it to success / total
 ```
+
+`VALID_NODE_TYPES` is `{"decision", "outcome", "insight", "relationship", "execution"}`
+and `VALID_MEMORY_TYPES` is `{"decision", "outcome", "failure", "insight"}`. They are
+published for callers to check against; `MemoryNode` itself does not validate either
+field.
 
 ---
 
@@ -91,87 +109,135 @@ node.impact_score  # float (feedback-driven)
 ```python
 from nodus_memory import build_path, parse_path, glob_match
 
-path = build_path(tenant="alice", namespace="work", type="fact", node_id="paris")
-# "/alice/work/fact/paris"
+path = build_path("alice", "work", "fact", "paris")
+print(path)
+print(parse_path(path))
 
-parsed = parse_path(path)
-# {"tenant": "alice", "namespace": "work", "type": "fact", "node_id": "paris"}
-
-glob_match("/alice/work/fact/paris", "/alice/work/**")   # True
-glob_match("/alice/work/fact/paris", "/alice/home/**")   # False
+print(glob_match("/memory/alice/work/fact/paris", "/memory/alice/work/**"))
+print(glob_match("/memory/alice/work/fact/paris", "/memory/alice/home/**"))
 ```
+
+Output:
+
+```
+/memory/alice/work/fact/paris
+{'root': '/memory', 'tenant_id': 'alice', 'namespace': 'work', 'addr_type': 'fact', 'node_id': 'paris'}
+True
+False
+```
+
+`build_path(tenant_id, namespace, addr_type, node_id=None)` always prefixes `/memory`.
+`parse_path()` returns `{}` for a path that does not start with `/memory`.
+
+In a pattern that contains `**`, `**` matches any run of characters (including `/`)
+and `*` matches within one segment. In a pattern **without** `**`, matching falls
+back to `fnmatch`, where `*` also matches across `/`:
+`glob_match("/memory/u1/ent/upd/abc", "/memory/u1/*")` is `True`.
 
 ---
 
 ## Scoring and feedback
 
 ```python
-from nodus_memory import score_nodes, update_feedback, MemoryScore
+from nodus_memory import score_nodes, update_feedback
 
-nodes = store.list_all()
-query_embedding = embedder.embed(["capital city"])
-scored = score_nodes(nodes, query_embedding=query_embedding, query_tags=["geography"])
+nodes = store.list_by_user("alice")
+scored = score_nodes(nodes, query_embedding=[0.1, 0.2, 0.3], query_tags=["geography"])
 
-for result in scored:
-    print(result.node.content, result.score.total)
-    # result.score.semantic, .tag, .impact, .weight, .recency
+for n, score in scored:
+    print(n.content, round(score.total, 3))
+    # score.semantic_score, .tag_score, .impact_score, .weight, .usage_penalty
 
-# Record outcome to adjust future scores
-update_feedback(node, success=True)    # increases weight + impact
-update_feedback(node, success=False)   # decreases weight
+# Record an outcome to adjust future scores (mutates the node in place)
+update_feedback(node, success=True)    # weight x1.05 (cap 2.0), impact = successes / total
+update_feedback(node, success=False)   # weight x0.95 (floor 0.1), impact recomputed
 ```
+
+`score_nodes()` returns a list of `(node, MemoryScore)` tuples sorted by
+`score.total` descending, where
+`total = 0.5*semantic + 0.2*tag + 0.2*impact + 0.1*weight - 0.05*usage_penalty`.
+`InMemoryStore.update_feedback(node_id, success)` does the same by id.
 
 ---
 
 ## Embedding
 
+`EmbeddingProvider` is a protocol with an **async** `embed()` and a `dimensions`
+property.
+
 ```python
 from nodus_memory import EmbeddingProvider, NoopEmbeddingProvider
 
-# Zero-vector fallback — no embedding dep needed
-embedder = NoopEmbeddingProvider()
+# Zero-vector fallback: no embedding dependency needed
+embedder = NoopEmbeddingProvider()          # dimensions=1536 by default
 
-# OpenAI (requires nodus-memory[openai])
-from nodus_memory import OpenAIEmbeddingProvider
-embedder = OpenAIEmbeddingProvider(api_key="sk-...", model="text-embedding-3-small")
-
-# Custom embedder — implement the protocol
+# Custom embedder: satisfy the protocol by structure
 class MyEmbedder:
-    dimensions = 768
-    def embed(self, texts: list[str]) -> list[list[float]]: ...
+    dimensions = 3
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        return [[float(len(t)), 0.0, 1.0] for t in texts]
+
+print(isinstance(MyEmbedder(), EmbeddingProvider))
 ```
+
+Output:
+
+```
+True
+```
+
+With the `openai` extra installed:
+
+```python
+from nodus_memory import OpenAIEmbeddingProvider
+
+embedder = OpenAIEmbeddingProvider(api_key="sk-...", model="text-embedding-3-small")
+```
+
+`OpenAIEmbeddingProvider` raises `ImportError` at construction if `openai` is not
+installed.
 
 ---
 
 ## Recall
 
 ```python
+import asyncio
 from nodus_memory import recall, recall_async
 
-# Sync
+# Sync: recall(query, user_id, store, *, embedder=None, limit=5, tags=None)
 results = recall(
-    query="capital of France",
-    store=store,
-    embedder=embedder,    # optional
-    tags=["geography"],   # optional tag filter
+    "capital of France",
+    "alice",
+    store,
+    embedder=MyEmbedder(),   # optional
+    tags=["geography"],      # optional tag filter
     limit=10,
 )
 
 # Async
-results = await recall_async(query="...", store=store, embedder=embedder)
+results = asyncio.run(recall_async("capital of France", "alice", store, embedder=MyEmbedder()))
 ```
+
+Both return a list of `MemoryNode`. Candidates come from a tag search (when `tags`
+is given) plus a semantic search on the store (when `embedder` is given), or else
+the user's most recent nodes. The candidates are then ranked by `score_nodes()`
+with the query tags only: the query embedding selects candidates but does not
+contribute to the final ranking.
+
+The sync `recall()` cannot await an embedder from inside a running event loop; there
+it uses a zero vector instead. Use `recall_async()` in async code.
 
 ---
 
 ## Design
 
-- **No required dependencies.** Core models, MAS, scoring, and in-memory store
-  are pure stdlib. Embedding providers and pgvector are optional extras.
-- **Protocol-based store.** Any class satisfying `MemoryStore` (put, get, list,
-  delete) works as a backend.
-- **Thread-safe.** `InMemoryStore` uses `threading.Lock`.
-- **Auto-detects nodus-native-memory-engine.** When installed, hot-path scoring
-  operations use the Rust extension automatically.
+- **No required dependencies.** Core models, MAS, scoring, and the in-memory store
+  are pure stdlib. `openai` is an optional extra, imported lazily.
+- **Protocol-based store.** Any class satisfying `MemoryStore` (`write`, `get`,
+  `search_by_tags`, `search_by_path`, `search_semantic`, `update_feedback`,
+  `delete`, `list_by_user`) works as a backend.
+- **Thread-safe.** `InMemoryStore` guards its dict with a `threading.Lock`.
 
 ---
 
