@@ -1,5 +1,13 @@
 # nodus-memory Design Doc 03 — Retrieval Strategies
 
+> **Historical design, not the current package.** These documents describe the
+> nodus-lang adapter this repo held before commits `813f164` and `6d3a241`
+> (`MemoryStore` facade, `MemoryBackend`/`SQLAlchemyBackend`, `attach_to_runtime`,
+> `nm_*` host functions, `import "nodus-memory"` from `.nd`). That adapter was never
+> published and is in git history only (`f02ab1e`). The published package is the
+> stdlib-only library described in the [README](../../README.md); nothing in it
+> depends on nodus-lang.
+
 **Doc:** 03-retrieval.md
 **Phase:** 1 (design)
 **Status:** Complete — 2026-05-29

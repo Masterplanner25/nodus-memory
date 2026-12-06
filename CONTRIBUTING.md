@@ -23,12 +23,13 @@ pytest tests/ -q
 ## Code style
 
 - Python 3.11+
-- No required external dependencies (stdlib only)
+- No required external dependencies (stdlib only); optional providers import
+  lazily inside the function that needs them (see `OpenAIEmbeddingProvider`)
 - `MemoryStore` and `EmbeddingProvider` are protocols — backends satisfy
   them by structure, not inheritance
 - `update_feedback` mutates the node in-place — keep this invariant
-- Auto-detection of `nodus-native-memory-engine` for hot-path scoring
-  (import guard via `try/except`)
+- The package does not import `nodus-native-memory-engine`; an earlier tree
+  auto-detected it for hot-path scoring, but the current code has no such path
 
 ## Submitting changes
 
