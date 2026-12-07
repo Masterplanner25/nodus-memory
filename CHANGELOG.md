@@ -5,6 +5,17 @@ Versioning: [Semantic Versioning](https://semver.org)
 
 ## [Unreleased]
 
+### Added
+
+- **`py.typed`.** The package already had type hints, but without this marker mypy
+  and other type checkers ignored them in an installed copy.
+- **PyPI metadata.** Adds classifiers (Python 3.11–3.13, `Framework :: AsyncIO`,
+  `Typing :: Typed`), keywords, and Changelog and Issues links. `license` is now the
+  SPDX expression `"MIT"` rather than the deprecated `{ text = ... }` table.
+- **README: "Compatibility".** Lists what Infinity Claw and other backends rely on
+  (the exports and submodule paths, `MemoryNode`'s fields, the `MemoryStore`
+  protocol, per-user isolation) and which changes break them.
+
 ## [0.1.0] — 2026-06-10
 
 Published to [PyPI](https://pypi.org/project/nodus-memory/0.1.0/). No git tag was made.

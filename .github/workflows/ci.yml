@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # `test` is the required status check on `main` (branch protection). Rename
+  # the job and the protection rule has to change with it, or every PR waits
+  # forever on a check that never reports.
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # actions/checkout v4.3.1
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # actions/setup-python v5.6.0
+        with:
+          # Every version the classifiers in pyproject.toml claim. The last one
+          # listed becomes `python`: 3.11, the requires-python floor, which the
+          # build and wheel steps below use. One job on purpose: a matrix would
+          # rename the check to `test (3.11)` and so on.
+          python-version: |
+            3.13
+            3.12
+            3.11
+
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+
+      - name: Pytest (3.11)
+        run: python -m pytest -q
+
+      - name: Pytest (3.12, 3.13)
+        run: |
+          for v in 3.12 3.13; do
+            python$v -m pip install --quiet -e ".[dev]"
+            python$v -m pytest -q
+          done
+
+      # The release uploads these files as built, so check here that they
+      # build and that PyPI will accept the metadata.
+      - name: Build and check the distribution
+        run: |
+          python -m pip install --quiet build twine
+          python -m build
+          python -m twine check dist/*
+
+      - name: Installed wheel smoke test
+        run: |
+          python -m venv /tmp/wheel-venv
+          /tmp/wheel-venv/bin/python -m pip install --quiet "$(ls dist/*.whl)"
+          cd /tmp
+          /tmp/wheel-venv/bin/python "$GITHUB_WORKSPACE/.github/wheel_smoke.py"
+
+  # Not a required check. Infinity Claw (Masterplanner25/infinityclaw) builds
+  # its agent memory on this package: MemoryManager calls recall_async and
+  # build_path, and MemorySqliteStore satisfies the MemoryStore protocol and
+  # persists MemoryNode's fields. This runs claw's memory tests against this
+  # checkout. One skip is expected (a live-LLM test); any other fails the job.
+  dependents:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # actions/checkout v4.3.1
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # actions/setup-python v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Infinity Claw's memory tests against this checkout
+        # pipefail: the pytest run below is piped into tee, and without it a
+        # failing test would leave the step green.
+        run: |
+          set -o pipefail
+          git clone --depth 1 https://github.com/Masterplanner25/infinityclaw /tmp/claw
+          python -m pip install --quiet -e /tmp/claw pytest pytest-asyncio
+          # After claw, so this checkout replaces the PyPI release.
+          python -m pip install --quiet -e ".[dev]"
+          python -c "import nodus_memory, os, sys; p = nodus_memory.__file__; print(p); sys.exit(0 if p.startswith(os.environ['GITHUB_WORKSPACE']) else 'nodus-memory is not this checkout')"
+          cd /tmp/claw
+          # test_auth_endpoints builds claw's gateway, which needs LLM
+          # credentials (claw's local .env); it doesn't touch memory.
+          python -m pytest -q -rs tests/test_phase5_milestone.py tests/test_phase6_milestone.py \
+            tests/test_aindy_phase2.py tests/test_aindy_phase3.py tests/test_aindy_phase15.py \
+            --deselect tests/test_phase5_milestone.py::test_auth_endpoints | tee /tmp/out.txt
+          if grep "^SKIPPED" /tmp/out.txt | grep -v "CLAW_LIVE_LLM"; then
+            echo "::error::an unexpected skip in claw's memory tests"; exit 1
+          fi

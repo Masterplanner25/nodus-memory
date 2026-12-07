@@ -36,8 +36,26 @@ cd C:\dev\nodus-memory
 
 The language repo's `.venv` has this package installed editable and has
 `pytest-asyncio` (the config sets `asyncio_mode = "auto"`). All tests are in
-`tests/test_memory.py`. **There is no CI in this repo**; a local run is the only
-check before merge. `ruff check .` is not clean today.
+`tests/test_memory.py`. `ruff check .` is not clean today and is not a gate.
+
+**CI** (`.github/workflows/ci.yml`, since 2026-12-06) has two jobs:
+- **`test`**, the required status check on `main` (branches up to date, applied to
+  admins). It runs pytest on Python 3.11, 3.12 and 3.13, the versions the classifiers
+  list. It builds the wheel and sdist and runs `twine check`. Then it runs
+  `.github/wheel_smoke.py` from `/tmp` against the installed wheel, which checks:
+  - no runtime dependencies are declared, and `py.typed` and `LICENSE` ship;
+  - claw's imports (root and `address` / `models` / `scoring`) resolve;
+  - the README quick start: recall finds the node for its user and not for another.
+
+  If the job is renamed, the protection rule has to change with it.
+- **`dependents`**, not required. It clones `Masterplanner25/infinityclaw` (default
+  branch `master`), installs it, then this checkout over it, and runs claw's memory
+  tests: `test_phase5_milestone.py`, `test_phase6_milestone.py`, and
+  `test_aindy_phase2/3/15.py`, deselecting `test_auth_endpoints` (it builds claw's
+  gateway, which needs LLM credentials from claw's local `.env`). The one expected skip
+  is the live-LLM test (`CLAW_LIVE_LLM`); any other skip fails the job. The step sets
+  `pipefail`, because pytest is piped into `tee`: GitHub's default `bash -e` would
+  otherwise pass the step with a failing test.
 
 ## The nodus-lang adapter is in git history only
 
