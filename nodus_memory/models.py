@@ -32,7 +32,9 @@ class MemoryNode:
     weight:       Retrieval weight, updated by feedback. 1.0 = neutral.
     success_count: Times this node contributed to a successful outcome.
     failure_count: Times this node contributed to a failure.
-    usage_count:   Total recall count.
+    usage_count:   Times :func:`recall` returned this node. Incremented by
+                   the store's optional ``record_usage`` hook, or in place
+                   on the returned node when the store has none.
     embedding:     Optional vector embedding (list of floats).
     source:        Origin identifier (agent ID, flow name, etc.).
     extra:         Arbitrary extra metadata.

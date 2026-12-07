@@ -166,6 +166,14 @@ update_feedback(node, success=False)   # weight x0.95 (floor 0.1), impact recomp
 `total = 0.5*semantic + 0.2*tag + 0.2*impact + 0.1*weight - 0.05*usage_penalty`.
 `InMemoryStore.update_feedback(node_id, success)` does the same by id.
 
+`usage_penalty` is a node's `usage_count` divided by the highest among the
+candidates. **`recall()` and `recall_async()` add one to `usage_count` for each
+node they return**, after scoring. A store that persists the count offers an
+optional `record_usage(node_ids, user_id)` method, and recall calls it;
+`InMemoryStore` has one. A store without it still works, and recall then
+increments the returned nodes in place, which isn't persisted. Through 0.1.0
+nothing incremented `usage_count`, so the penalty was always 0 (#6).
+
 ---
 
 ## Embedding
@@ -258,7 +266,7 @@ four places:
   every field to a column and reads it back.
 - **The `MemoryStore` protocol.** A backend satisfies it by structure, so adding a
   method to the protocol, or changing a signature, breaks backends that don't
-  have it.
+  have it. `record_usage` is used when present and is not part of the protocol.
 - **Behaviour callers rely on:** `update_feedback()` mutates the node in place,
   and nodes are returned only to the `user_id` they were written with.
 

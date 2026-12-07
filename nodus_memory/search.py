@@ -71,7 +71,30 @@ def _gather_and_rank(
         return []
 
     scored = score_nodes(candidates, query_tags=tags, query_embedding=embedding)
-    return [node for node, _ in scored[:limit]]
+    results = [node for node, _ in scored[:limit]]
+    _record_usage(store, results, user_id)
+    return results
+
+
+def _record_usage(store: MemoryStore, nodes: list[MemoryNode], user_id: str) -> None:
+    """Count one use of each node *nodes* returned, after scoring, so a recall
+    doesn't penalise its own results.
+
+    A store that persists the count offers an optional
+    ``record_usage(node_ids, user_id)``; it isn't part of the ``MemoryStore``
+    protocol, so a backend without it keeps working. Without it, the returned
+    node objects are incremented in place, as ``update_feedback`` mutates in
+    place. Through 0.1.0 nothing incremented ``usage_count``, so the usage
+    penalty in scoring was always 0 (#6).
+    """
+    if not nodes:
+        return
+    hook = getattr(store, "record_usage", None)
+    if hook is not None:
+        hook([n.id for n in nodes], user_id)
+    else:
+        for node in nodes:
+            node.usage_count += 1
 
 
 def recall(

@@ -99,6 +99,15 @@ class InMemoryStore:
             return [n for n, _ in scored[:limit]]
         return candidates[:limit]
 
+    def record_usage(self, node_ids: list[str], user_id: str) -> None:
+        """Add one to ``usage_count`` of each node, as :func:`recall` does for
+        the nodes it returns. Optional for a store: not in ``MemoryStore``."""
+        with self._lock:
+            for node_id in node_ids:
+                node = self._nodes.get(node_id)
+                if node is not None and node.user_id == user_id:
+                    node.usage_count += 1
+
     def update_feedback(self, node_id: str, success: bool) -> None:
         from .scoring import update_feedback  # noqa: PLC0415
         with self._lock:
