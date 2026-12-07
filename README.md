@@ -230,6 +230,42 @@ it uses a zero vector instead. Use `recall_async()` in async code.
 
 ---
 
+## Compatibility
+
+Infinity Claw builds its agent memory on this package. Code depends on it in
+four places:
+- **The exports.** Claw imports `MemoryNode`, `InMemoryStore` and `recall_async`
+  from the root, and `build_path`, `VALID_NODE_TYPES`, `VALID_MEMORY_TYPES` and
+  `update_feedback` from `nodus_memory.address`, `.models` and `.scoring`. Those
+  submodule paths are API too.
+- **`MemoryNode`'s fields.** A backend persists them; claw's SQLite store writes
+  every field to a column and reads it back.
+- **The `MemoryStore` protocol.** A backend satisfies it by structure, so adding a
+  method to the protocol, or changing a signature, breaks backends that don't
+  have it.
+- **Behaviour callers rely on:** `update_feedback()` mutates the node in place,
+  and nodes are returned only to the `user_id` they were written with.
+
+CI's `dependents` job runs claw's memory tests against every change here.
+
+**What counts as breaking:**
+
+| Change | Effect on existing code | Kind |
+|---|---|---|
+| An export, or a submodule path above, removed or renamed | Imports fail | Breaking |
+| A `MemoryNode` field removed, renamed or retyped | Backends and callers break | Breaking |
+| A method added to `MemoryStore`, or a signature changed | Existing backends no longer satisfy it | Breaking |
+| `build_path`'s format or `glob_match`'s matching changes | Stored paths or patterns match differently | Breaking (behaviour) |
+| `recall` ranks or filters differently | Different memories come back | Breaking (behaviour) |
+| A new `MemoryNode` field with a default | None for callers; a persisting backend ignores it until it adds a column | Compatible |
+| A new optional keyword or function | None | Compatible |
+
+Before 1.0, a compatible change takes a patch release and a breaking change a
+minor release (0.x → 0.x+1). A breaking change's CHANGELOG entry opens by saying
+what breaks.
+
+---
+
 ## Design
 
 - **No required dependencies.** Core models, MAS, scoring, and the in-memory store
