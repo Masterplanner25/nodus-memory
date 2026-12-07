@@ -8,8 +8,11 @@ Versioning: [Semantic Versioning](https://semver.org)
 **`recall` returns results in a different order when an `embedder` is given.**
 Semantic similarity now counts toward the ranking (#4), as documented, where before
 `impact_score` and `weight` alone decided it. Without an embedder, the order is
-unchanged. Under the README's Compatibility rules, a change in how `recall` ranks
-makes the next release a minor (0.2.0).
+unchanged. **`recall` and `recall_async` now raise where they used to return
+unranked results** (#8): when the embedder raises, and, for sync `recall`, inside
+a running event loop. Code that relied on the silent fallback should catch the
+error, or use `recall_async` in async code. Under the README's Compatibility
+rules, both changes make the next release a minor (0.2.0).
 
 ### Fixed
 
@@ -20,6 +23,15 @@ makes the next release a minor (0.2.0).
   one helper, `_gather_and_rank`, that gathers candidates and passes the embedding to
   `score_nodes`. Infinity Claw calls `recall_async` without an embedder, so its results
   don't change.
+- **#8: recall silently used a zero vector for the query embedding.** Sync `recall()`
+  did so inside a running event loop, after any earlier `asyncio.run()` (where
+  `asyncio.get_event_loop()` raised), and whenever the embedder raised; `recall_async()`
+  did so when the embedder raised. A zero vector matches nothing, so callers got
+  plausible but unranked results with no error. Now the embedder's error propagates,
+  sync `recall()` raises `RuntimeError` inside a running loop and names `recall_async`,
+  and an empty embedding list raises `ValueError`. Elsewhere, sync `recall()` runs the
+  embedder on a private per-thread event loop, reused across calls, so a loop-bound
+  client like `AsyncOpenAI` keeps working.
 
 ### Added
 
