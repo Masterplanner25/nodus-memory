@@ -64,7 +64,9 @@ def test_parse_path_invalid():
 
 
 def test_glob_match_single_wildcard():
-    assert glob_match("/memory/u1/ent/updated/abc", "/memory/u1/ent/*") is True
+    assert glob_match("/memory/u1/ent/updated", "/memory/u1/ent/*") is True
+    # Two segments below ent/: one * no longer reaches (#5).
+    assert glob_match("/memory/u1/ent/updated/abc", "/memory/u1/ent/*") is False
     assert glob_match("/memory/u1/ent/updated/abc", "/memory/u2/ent/*") is False
 
 
@@ -158,8 +160,9 @@ def test_store_search_by_path():
     store = InMemoryStore()
     n = _node(path="/memory/u1/ent/updated/abc")
     store.write(n)
-    results = store.search_by_path("/memory/u1/ent/*", "u1", 10)
-    assert n in results
+    assert n in store.search_by_path("/memory/u1/ent/**", "u1", 10)
+    # Two segments below ent/: one * no longer reaches it (#5).
+    assert n not in store.search_by_path("/memory/u1/ent/*", "u1", 10)
 
 
 def test_store_delete():

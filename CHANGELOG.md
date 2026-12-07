@@ -11,8 +11,11 @@ Semantic similarity now counts toward the ranking (#4), as documented, where bef
 unchanged. **`recall` and `recall_async` now raise where they used to return
 unranked results** (#8): when the embedder raises, and, for sync `recall`, inside
 a running event loop. Code that relied on the silent fallback should catch the
-error, or use `recall_async` in async code. Under the README's Compatibility
-rules, both changes make the next release a minor (0.2.0).
+error, or use `recall_async` in async code. **`glob_match` and `search_by_path`
+match differently** (#5): `*` no longer crosses `/`, so a pattern that used one `*`
+for "anything below" needs `**`, and `/**` now also matches the directory itself.
+Under the README's Compatibility rules, these changes make the next release a minor
+(0.2.0).
 
 ### Fixed
 
@@ -32,6 +35,14 @@ rules, both changes make the next release a minor (0.2.0).
   and an empty embedding list raises `ValueError`. Elsewhere, sync `recall()` runs the
   embedder on a private per-thread event loop, reused across calls, so a loop-bound
   client like `AsyncOpenAI` keeps working.
+- **#5: `glob_match` didn't follow its documented segment rules.** A pattern without
+  `**` went to `fnmatch.fnmatch`, where `*` matches `/`, so `/memory/u1/*` matched
+  `/memory/u1/ent/upd/abc`. With `**`, `/memory/u1/**` became the regex `/memory/u1/.*`,
+  which needs the trailing `/` and so didn't match `/memory/u1`. The two branches also
+  disagreed about `*`. Now one translation handles every pattern: `*` and `?` stay
+  within a segment, a whole-segment `**` matches zero or more segments, and any other
+  `**` acts like `*` (the `.gitignore` rule). Two tests in `tests/test_memory.py`
+  asserted the old behaviour and are corrected.
 
 ### Added
 
