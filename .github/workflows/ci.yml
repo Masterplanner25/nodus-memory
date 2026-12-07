@@ -73,15 +73,21 @@ jobs:
           python-version: "3.11"
 
       - name: Infinity Claw's memory tests against this checkout
+        # pipefail: the pytest run below is piped into tee, and without it a
+        # failing test would leave the step green.
         run: |
+          set -o pipefail
           git clone --depth 1 https://github.com/Masterplanner25/infinityclaw /tmp/claw
           python -m pip install --quiet -e /tmp/claw pytest pytest-asyncio
           # After claw, so this checkout replaces the PyPI release.
           python -m pip install --quiet -e ".[dev]"
           python -c "import nodus_memory, os, sys; p = nodus_memory.__file__; print(p); sys.exit(0 if p.startswith(os.environ['GITHUB_WORKSPACE']) else 'nodus-memory is not this checkout')"
           cd /tmp/claw
+          # test_auth_endpoints builds claw's gateway, which needs LLM
+          # credentials (claw's local .env); it doesn't touch memory.
           python -m pytest -q -rs tests/test_phase5_milestone.py tests/test_phase6_milestone.py \
-            tests/test_aindy_phase2.py tests/test_aindy_phase3.py tests/test_aindy_phase15.py | tee /tmp/out.txt
+            tests/test_aindy_phase2.py tests/test_aindy_phase3.py tests/test_aindy_phase15.py \
+            --deselect tests/test_phase5_milestone.py::test_auth_endpoints | tee /tmp/out.txt
           if grep "^SKIPPED" /tmp/out.txt | grep -v "CLAW_LIVE_LLM"; then
             echo "::error::an unexpected skip in claw's memory tests"; exit 1
           fi

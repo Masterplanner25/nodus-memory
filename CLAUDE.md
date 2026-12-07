@@ -51,8 +51,11 @@ The language repo's `.venv` has this package installed editable and has
 - **`dependents`**, not required. It clones `Masterplanner25/infinityclaw` (default
   branch `master`), installs it, then this checkout over it, and runs claw's memory
   tests: `test_phase5_milestone.py`, `test_phase6_milestone.py`, and
-  `test_aindy_phase2/3/15.py`. The one expected skip is the live-LLM test
-  (`CLAW_LIVE_LLM`); any other skip fails the job. Locally: 54 passed, 1 skipped.
+  `test_aindy_phase2/3/15.py`, deselecting `test_auth_endpoints` (it builds claw's
+  gateway, which needs LLM credentials from claw's local `.env`). The one expected skip
+  is the live-LLM test (`CLAW_LIVE_LLM`); any other skip fails the job. The step sets
+  `pipefail`, because pytest is piped into `tee`: GitHub's default `bash -e` would
+  otherwise pass the step with a failing test.
 
 ## The nodus-lang adapter is in git history only
 
