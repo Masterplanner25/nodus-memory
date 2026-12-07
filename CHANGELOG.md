@@ -21,6 +21,13 @@ Under the README's Compatibility rules, these changes make the next release a mi
 
 ### Fixed
 
+- **#9: `InMemoryStore`'s docstring promised keyword search.** It said the store used
+  "basic keyword search for `search_semantic`". `search_semantic` receives an
+  embedding, never the query text, and with no stored embeddings returns nodes in
+  insertion order, unranked. The docstring and README now say that. Keyword search
+  would need the query text, which would mean changing the `MemoryStore` protocol, a
+  breaking change for every backend.
+
 - **#4: `recall()` and `recall_async()` ranked results without the query embedding.**
   Both called `score_nodes(candidates, query_tags=tags)`, so `semantic_score`, half the
   composite, was always 0. The embedding picked candidates but didn't rank them, and a
