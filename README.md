@@ -26,9 +26,11 @@ pip install nodus-memory
 pip install "nodus-memory[openai]"
 ```
 
-A `pgvector` extra is also declared in `pyproject.toml` (it installs `sqlalchemy`,
-`pgvector` and `numpy`), but no code in this package uses those libraries: there is
-no SQL or pgvector backend. `InMemoryStore` is the only store shipped.
+`[openai]` is the only extra. There is no SQL or pgvector backend: `InMemoryStore`
+is the only store shipped, and any class satisfying `MemoryStore` can be used
+instead. Through 0.1.0 a `[pgvector]` extra installed `sqlalchemy`, `pgvector` and
+`numpy` although nothing used them (#7). Asking pip for it now prints a warning
+that the extra doesn't exist and installs the package without it.
 
 ---
 

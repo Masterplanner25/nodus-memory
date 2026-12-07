@@ -29,7 +29,6 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-pgvector = ["sqlalchemy>=2.0.0", "pgvector>=0.4.0", "numpy>=1.24.0"]
 openai   = ["openai>=2.0.0"]
 dev      = ["pytest>=8.0", "pytest-asyncio>=0.21"]
 
