@@ -13,7 +13,7 @@ no-op embedder work out of the box.
 > The current package is a standalone Python library. It does not depend on
 > `nodus-lang`, and nothing in it is reachable from `.nd` code.
 
-> **Status:** v0.1.0, published on [PyPI](https://pypi.org/project/nodus-memory/).
+> **Status:** v0.2.0, published on [PyPI](https://pypi.org/project/nodus-memory/).
 
 ---
 
