@@ -129,10 +129,18 @@ False
 `build_path(tenant_id, namespace, addr_type, node_id=None)` always prefixes `/memory`.
 `parse_path()` returns `{}` for a path that does not start with `/memory`.
 
-In a pattern that contains `**`, `**` matches any run of characters (including `/`)
-and `*` matches within one segment. In a pattern **without** `**`, matching falls
-back to `fnmatch`, where `*` also matches across `/`:
-`glob_match("/memory/u1/ent/upd/abc", "/memory/u1/*")` is `True`.
+In `glob_match` (and so `InMemoryStore.search_by_path`):
+
+| Pattern part | Matches |
+|---|---|
+| `*` | Any characters within one segment, never `/` |
+| `?` | One character within a segment |
+| `**` as a whole segment | Zero or more segments: `/memory/u1/**` matches `/memory/u1` and everything below it |
+| `**` inside a segment (`a**b`) | The same as `*`, as in `.gitignore` |
+
+Everything else matches literally. So `/memory/u1/*` matches `/memory/u1/ent` but
+not `/memory/u1/ent/upd`. Through 0.1.0, a pattern without `**` went to `fnmatch`,
+where one `*` matched any depth, and `/**` didn't match zero segments (#5).
 
 ---
 

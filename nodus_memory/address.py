@@ -4,12 +4,12 @@ Path structure:  /memory/{tenant_id}/{namespace}/{addr_type}/{node_id}
 
 Query patterns:
     /memory/user-1/entities/updated/abc-123  → exact match
-    /memory/user-1/entities/*                → all under entities
-    /memory/user-1/entities/**              → recursive
+    /memory/user-1/entities/*                → one segment under entities
+    /memory/user-1/entities/**              → entities and everything below
 """
 from __future__ import annotations
 
-import fnmatch
+import functools
 import re
 import uuid
 
@@ -71,21 +71,65 @@ def glob_match(path: str, pattern: str) -> bool:
     """Return True if *path* matches *pattern*.
 
     Supports:
-    - ``*``  — matches one path segment
-    - ``**`` — matches zero or more path segments (recursive)
-    - Exact string comparison when no wildcards
+    - ``*``  — any characters within one path segment (never ``/``)
+    - ``?``  — one character within a segment
+    - ``**`` as a whole segment — zero or more path segments
+    - any other ``**`` (``a**b``) acts like ``*``, as in ``.gitignore``
+
+    Everything else matches literally.
 
     Examples::
 
-        glob_match("/memory/u1/ent/upd/abc", "/memory/u1/ent/*")   → True
+        glob_match("/memory/u1/ent/upd", "/memory/u1/ent/*")        → True
+        glob_match("/memory/u1/ent/upd/abc", "/memory/u1/ent/*")    → False
         glob_match("/memory/u1/ent/upd/abc", "/memory/u1/**")       → True
-        glob_match("/memory/u1/ent/upd/abc", "/memory/u2/*")        → False
+        glob_match("/memory/u1", "/memory/u1/**")                   → True
+        glob_match("/memory/u1/ent/upd/abc", "/memory/u2/**")       → False
+
+    Through 0.1.0 a pattern without ``**`` went to ``fnmatch``, where ``*``
+    also matches ``/``, so one ``*`` matched any depth; and ``/**`` required
+    the ``/``, so it didn't match zero segments (#5).
     """
-    if "**" in pattern:
-        # Convert ** to fnmatch multi-segment wildcard
-        regex_pattern = re.escape(pattern).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
-        return bool(re.fullmatch(regex_pattern, path))
-    return fnmatch.fnmatch(path, pattern)
+    return _glob_regex(pattern).fullmatch(path) is not None
+
+
+@functools.lru_cache(maxsize=256)
+def _glob_regex(pattern: str) -> "re.Pattern[str]":
+    if pattern == "**":
+        return re.compile(r".*", re.DOTALL)
+    out: list[str] = []
+    segments = pattern.split("/")
+    absorb_next_slash = False
+    for i, seg in enumerate(segments):
+        if seg == "**":
+            if i == 0:
+                out.append(r"(?:[^/]*/)*")      # leading **/ : zero or more "seg/"
+                absorb_next_slash = True
+            else:
+                out.append(r"(?:/[^/]*)*")      # /** : zero or more "/seg"
+            continue
+        if i > 0 and not absorb_next_slash:
+            out.append("/")
+        absorb_next_slash = False
+        out.append(_segment_regex(seg))
+    return re.compile("".join(out), re.DOTALL)
+
+
+def _segment_regex(seg: str) -> str:
+    out: list[str] = []
+    i = 0
+    while i < len(seg):
+        c = seg[i]
+        if c == "*":
+            while i + 1 < len(seg) and seg[i + 1] == "*":
+                i += 1
+            out.append(r"[^/]*")
+        elif c == "?":
+            out.append(r"[^/]")
+        else:
+            out.append(re.escape(c))
+        i += 1
+    return "".join(out)
 
 
 def derive_legacy_path(node_id: str, user_id: str, memory_type: str) -> str:
