@@ -5,6 +5,8 @@ Versioning: [Semantic Versioning](https://semver.org)
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-06
+
 **`recall` returns results in a different order when an `embedder` is given.**
 Semantic similarity now counts toward the ranking (#4), as documented, where before
 `impact_score` and `weight` alone decided it. Without an embedder, the order is
@@ -101,4 +103,5 @@ git history at `f02ab1e`.
 - Retrieval: `recall()` and `recall_async()`.
 - No required dependencies. A `pgvector` extra is declared but no code uses it.
 
+[0.2.0]: https://github.com/Masterplanner25/nodus-memory/releases/tag/v0.2.0
 [0.1.0]: https://pypi.org/project/nodus-memory/0.1.0/
