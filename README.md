@@ -222,8 +222,10 @@ results = asyncio.run(recall_async("capital of France", "alice", store, embedder
 Both return a list of `MemoryNode`. Candidates come from a tag search (when `tags`
 is given) plus a semantic search on the store (when `embedder` is given), or else
 the user's most recent nodes. The candidates are then ranked by `score_nodes()`
-with the query tags only: the query embedding selects candidates but does not
-contribute to the final ranking.
+with the query tags and the query embedding, so cosine similarity carries half
+the composite score. Through 0.1.0 the embedding only selected candidates and
+`semantic_score` was always 0, so a node with a higher `impact_score` or
+`weight` outranked an exact semantic match (#4).
 
 The sync `recall()` cannot await an embedder from inside a running event loop; there
 it uses a zero vector instead. Use `recall_async()` in async code.

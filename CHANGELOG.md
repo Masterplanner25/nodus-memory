@@ -5,6 +5,22 @@ Versioning: [Semantic Versioning](https://semver.org)
 
 ## [Unreleased]
 
+**`recall` returns results in a different order when an `embedder` is given.**
+Semantic similarity now counts toward the ranking (#4), as documented, where before
+`impact_score` and `weight` alone decided it. Without an embedder, the order is
+unchanged. Under the README's Compatibility rules, a change in how `recall` ranks
+makes the next release a minor (0.2.0).
+
+### Fixed
+
+- **#4: `recall()` and `recall_async()` ranked results without the query embedding.**
+  Both called `score_nodes(candidates, query_tags=tags)`, so `semantic_score`, half the
+  composite, was always 0. The embedding picked candidates but didn't rank them, and a
+  node with a higher `impact_score` outranked an exact match. Both functions now share
+  one helper, `_gather_and_rank`, that gathers candidates and passes the embedding to
+  `score_nodes`. Infinity Claw calls `recall_async` without an embedder, so its results
+  don't change.
+
 ### Added
 
 - **`py.typed`.** The package already had type hints, but without this marker mypy
