@@ -227,8 +227,14 @@ the composite score. Through 0.1.0 the embedding only selected candidates and
 `semantic_score` was always 0, so a node with a higher `impact_score` or
 `weight` outranked an exact semantic match (#4).
 
-The sync `recall()` cannot await an embedder from inside a running event loop; there
-it uses a zero vector instead. Use `recall_async()` in async code.
+**Errors are raised, not hidden.** An exception from the embedder propagates out
+of `recall()` and `recall_async()`. The sync `recall()` can't await an embedder
+from inside a running event loop, so there it raises `RuntimeError` pointing at
+`recall_async()`; use that in async code. Elsewhere it runs the embedder on a
+private event loop, one per thread and reused, so it works after an earlier
+`asyncio.run()` and with a client such as `AsyncOpenAI` across calls. Through
+0.1.0 each of these cases silently used a zero vector, which matches nothing, and
+returned unranked results (#8).
 
 ---
 

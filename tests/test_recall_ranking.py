@@ -19,17 +19,7 @@ class FixedEmbedder:
 
 def _run(mode, *args, **kwargs):
     if mode == "sync":
-        # Sync recall gets the embedding with asyncio.get_event_loop(), which
-        # raises after any earlier asyncio.run() and falls back to a zero
-        # vector (#8). Give it a current loop so these tests measure ranking
-        # (#4) alone.
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            return recall(*args, **kwargs)
-        finally:
-            asyncio.set_event_loop(None)
-            loop.close()
+        return recall(*args, **kwargs)
     return asyncio.run(recall_async(*args, **kwargs))
 
 
