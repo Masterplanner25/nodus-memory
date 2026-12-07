@@ -237,7 +237,11 @@ results = asyncio.run(recall_async("capital of France", "alice", store, embedder
 
 Both return a list of `MemoryNode`. Candidates come from a tag search (when `tags`
 is given) plus a semantic search on the store (when `embedder` is given), or else
-the user's most recent nodes. The candidates are then ranked by `score_nodes()`
+the user's most recent nodes. `InMemoryStore.search_semantic` ranks by cosine
+similarity to the query embedding; when none of the user's nodes has an
+embedding, it returns nodes in insertion order, unranked, since it receives an
+embedding and never the query text (it does no keyword search). The candidates
+are then ranked by `score_nodes()`
 with the query tags and the query embedding, so cosine similarity carries half
 the composite score. Through 0.1.0 the embedding only selected candidates and
 `semantic_score` was always 0, so a node with a higher `impact_score` or

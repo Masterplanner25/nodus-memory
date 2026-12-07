@@ -35,9 +35,15 @@ class MemoryStore(Protocol):
 class InMemoryStore:
     """Thread-safe in-process memory store.
 
-    Uses exact tag matching and basic keyword search for ``search_semantic``
-    (since there are no real embeddings in tests).
     Suitable for unit tests and single-process development.
+
+    - ``search_by_tags``: nodes with **any** of the tags, most matches first.
+    - ``search_semantic``: cosine similarity to the query embedding, highest
+      first; a node without an embedding scores 0. When none of the user's
+      nodes has an embedding, it returns the first *limit* in insertion
+      order, unranked. There is no keyword search: the protocol passes an
+      embedding, never the query text. (The docstring said otherwise through
+      0.1.0, #9.)
     """
 
     def __init__(self) -> None:
