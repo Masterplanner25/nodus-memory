@@ -14,6 +14,8 @@ a running event loop. Code that relied on the silent fallback should catch the
 error, or use `recall_async` in async code. **`glob_match` and `search_by_path`
 match differently** (#5): `*` no longer crosses `/`, so a pattern that used one `*`
 for "anything below" needs `**`, and `/**` now also matches the directory itself.
+**`recall` now counts what it returns** (#6), so the usage penalty applies and
+often-recalled nodes rank slightly lower than before.
 Under the README's Compatibility rules, these changes make the next release a minor
 (0.2.0).
 
@@ -43,6 +45,13 @@ Under the README's Compatibility rules, these changes make the next release a mi
   within a segment, a whole-segment `**` matches zero or more segments, and any other
   `**` acts like `*` (the `.gitignore` rule). Two tests in `tests/test_memory.py`
   asserted the old behaviour and are corrected.
+- **#6: `MemoryNode.usage_count` was never incremented**, so `usage_penalty` in scoring
+  was always 0. `recall()` and `recall_async()` now add one for each node they return,
+  after scoring. They call the store's `record_usage(node_ids, user_id)` when it has
+  one; `InMemoryStore` does, under its lock. It is optional and not part of the
+  `MemoryStore` protocol, so a backend without it (Infinity Claw's SQLite store) keeps
+  working. Recall then increments the returned nodes in place, which that backend
+  doesn't persist.
 
 ### Added
 
