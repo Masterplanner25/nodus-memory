@@ -69,9 +69,10 @@ git show f02ab1e:src/nodus_memory/nodus_bindings.py
 ```
 
 `docs/design/` still describes that adapter (04-language-bindings.md is its binding
-design); each file now opens with a note saying so. The `pgvector` extra in
-`pyproject.toml` is also a leftover: no code imports `sqlalchemy`, `pgvector` or
-`numpy`. The README says so rather than advertising it. `.gitignore` ignores `src/`, where the
+design); each file now opens with a note saying so. A `pgvector` extra, also a
+leftover (nothing imported `sqlalchemy`, `pgvector` or `numpy`), was removed after
+0.1.0 (#7); `tests/test_extras.py` fails if an extra installs something nothing
+imports. `.gitignore` ignores `src/`, where the
 adapter lived, so anything restored there will not be committed.
 
 ## Rules

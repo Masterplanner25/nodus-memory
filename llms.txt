@@ -4,7 +4,7 @@
 > Part of the [Masterplan Infinite Weave](https://www.the-master-plan.com/) ecosystem.
 > Created by Shawn Knight.
 
-**Notes:** No required dependencies (stdlib only). `openai` is an optional extra. A `pgvector` extra is declared, but no code uses it: `InMemoryStore` is the only store. Does not depend on nodus-lang and is not reachable from `.nd` code.
+**Notes:** No required dependencies (stdlib only). `openai` is the only optional extra. `InMemoryStore` is the only store shipped; there is no SQL or pgvector backend. Does not depend on nodus-lang and is not reachable from `.nd` code.
 
 ## Status
 

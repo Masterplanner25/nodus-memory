@@ -19,6 +19,13 @@ often-recalled nodes rank slightly lower than before.
 Under the README's Compatibility rules, these changes make the next release a minor
 (0.2.0).
 
+### Removed
+
+- **#7: the `[pgvector]` extra.** It installed `sqlalchemy`, `pgvector` and `numpy`,
+  which nothing in the package imports: there is no SQL or pgvector backend.
+  `pip install "nodus-memory[pgvector]"` now warns that the extra doesn't exist and
+  installs the package without it, so no install breaks. `[openai]` stays.
+
 ### Fixed
 
 - **#9: `InMemoryStore`'s docstring promised keyword search.** It said the store used
